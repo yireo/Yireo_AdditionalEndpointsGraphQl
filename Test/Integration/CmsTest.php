@@ -46,6 +46,20 @@ class CmsTest extends AbstractGraphQlTestCase
         $this->assertNotFound($result, self::NOT_FOUND);
     }
 
+    public function testBlockOfCurrentStoreIsReturned(): void
+    {
+        $this->createBlock('yireo_test_block', true, [1]);
+
+        $result = $this->query('{ cmsBlock(identifier: "yireo_test_block") { identifier title } }');
+        $this->assertSame('yireo_test_block', $result['data']['cmsBlock']['identifier'] ?? null, json_encode($result));
+    }
+
+    public function testEmptyBlockIdentifierIsRejected(): void
+    {
+        $result = $this->query('{ cmsBlock(identifier: " ") { identifier } }');
+        $this->assertSame('Please supply a CMS Block identifier', $result['errors'][0]['message'] ?? '');
+    }
+
     public function testUnknownBlockDoesNotReflectInput(): void
     {
         $result = $this->query('{ cmsBlock(identifier: "<script>unknown</script>") { identifier } }');
@@ -68,6 +82,27 @@ class CmsTest extends AbstractGraphQlTestCase
         $this->assertStringNotContainsString('{{', (string)$pages['yireo-active']);
         $this->assertArrayNotHasKey('yireo-inactive', $pages);
         $this->assertArrayNotHasKey('yireo-other-store', $pages);
+    }
+
+    public function testPagesContainPageData(): void
+    {
+        $this->createPage('yireo-store-page', true, [1]);
+
+        $result = $this->query('{ cmsPages { items { identifier url_key title } } }');
+        $items = array_column($result['data']['cmsPages']['items'] ?? [], null, 'identifier');
+        $this->assertArrayHasKey('yireo-store-page', $items, json_encode($result));
+        $this->assertSame('yireo-store-page', $items['yireo-store-page']['url_key']);
+        $this->assertSame('yireo-store-page', $items['yireo-store-page']['title']);
+    }
+
+    public function testPagesAreLimited(): void
+    {
+        for ($i = 0; $i < 21; $i++) {
+            $this->createPage('yireo-page-' . $i, true, [0]);
+        }
+
+        $result = $this->query('{ cmsPages { items { identifier } } }');
+        $this->assertCount(20, $result['data']['cmsPages']['items'] ?? [], json_encode($result));
     }
 
     private function createBlock(string $identifier, bool $active, array $storeIds, string $content = 'Test'): void

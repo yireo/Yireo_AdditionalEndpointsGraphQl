@@ -41,10 +41,29 @@ class ProductByIdTest extends AbstractGraphQlTestCase
         $this->assertProductIsNotReturned();
     }
 
+    #[DataFixture(ProductFixture::class, as: 'product')]
+    public function testProductDisabledOnStoreViewIsNotReturned(): void
+    {
+        $productId = (int)$this->getFixture('product')->getId();
+        Bootstrap::getObjectManager()->get(ProductAction::class)
+            ->updateAttributes([$productId], ['status' => Status::STATUS_DISABLED], 1);
+
+        $this->assertProductIsNotReturned();
+    }
+
     #[DataFixture(ProductFixture::class, ['visibility' => Visibility::VISIBILITY_NOT_VISIBLE], as: 'product')]
     public function testInvisibleProductIsNotReturned(): void
     {
         $this->assertProductIsNotReturned();
+    }
+
+    #[DataFixture(ProductFixture::class, ['visibility' => Visibility::VISIBILITY_IN_SEARCH], as: 'product')]
+    public function testProductVisibleInSearchOnlyIsReturned(): void
+    {
+        $product = $this->getFixture('product');
+
+        $result = $this->query('{ productById(id: ' . (int)$product->getId() . ') { sku } }');
+        $this->assertSame($product->getSku(), $result['data']['productById']['sku'] ?? null, json_encode($result));
     }
 
     #[
@@ -72,6 +91,12 @@ class ProductByIdTest extends AbstractGraphQlTestCase
     {
         $result = $this->query('{ productById(id: -1) { sku } }');
         $this->assertSame('Please supply a valid product ID', $result['errors'][0]['message'] ?? '');
+    }
+
+    public function testEmptySkuIsRejected(): void
+    {
+        $result = $this->query('{ productBySku(sku: " ") { sku } }');
+        $this->assertSame('Please supply a product SKU', $result['errors'][0]['message'] ?? '');
     }
 
     private function assertProductIsNotReturned(): void

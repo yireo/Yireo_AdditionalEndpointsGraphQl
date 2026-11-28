@@ -11,7 +11,9 @@ use Magento\Framework\DataObject;
 use Magento\Framework\View\Design\ThemeInterface;
 use Magento\Framework\View\Design\Theme\ThemeProviderInterface;
 use Magento\Framework\View\DesignInterface;
+use Magento\Store\Test\Fixture\Store as StoreFixture;
 use Magento\TestFramework\Fixture\AppArea;
+use Magento\TestFramework\Fixture\DataFixture;
 use Magento\TestFramework\Fixture\DbIsolation;
 use Magento\TestFramework\Helper\Bootstrap;
 use Magento\Widget\Model\ResourceModel\Widget\Instance as WidgetInstanceResourceModel;
@@ -36,6 +38,24 @@ class CmsWidgetTest extends AbstractGraphQlTestCase
         $this->assertArrayHasKey('block_id', $parameters);
         $this->assertArrayNotHasKey('secret_parameter', $parameters);
         $this->assertArrayNotHasKey('conditions', $parameters);
+    }
+
+    public function testWidgetOfCurrentStoreIsReturned(): void
+    {
+        $widgetId = $this->createWidget(CmsBlockWidget::class, [1], $this->getCurrentThemeId());
+
+        $result = $this->query('{ cmsWidget(id: ' . $widgetId . ') { id html } }');
+        $this->assertSame((string)$widgetId, (string)($result['data']['cmsWidget']['id'] ?? ''), json_encode($result));
+        $this->assertStringContainsString('Yireo widget content', (string)$result['data']['cmsWidget']['html']);
+    }
+
+    #[DataFixture(StoreFixture::class, as: 'store')]
+    public function testWidgetOfOtherStoreIsNotReturned(): void
+    {
+        $storeId = (int)$this->getFixture('store')->getId();
+        $widgetId = $this->createWidget(CmsBlockWidget::class, [$storeId], $this->getCurrentThemeId());
+
+        $this->assertNotFound($this->query('{ cmsWidget(id: ' . $widgetId . ') { id html } }'), self::NOT_FOUND);
     }
 
     public function testUnknownWidgetIsNotReturned(): void

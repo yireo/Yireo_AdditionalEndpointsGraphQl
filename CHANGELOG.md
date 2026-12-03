@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 03 December 2026
+### Changed
+- Declared Magento Integration and Loki Functional Tests as development dependencies for running the module’s tests. Production dependencies and GraphQL behavior are unchanged.
+
 ## [1.0.0] - 25 November 2026
 ### Removed
 - Support for PHP 8.1 (now requires PHP 8.2 up to 8.5)
